@@ -1,0 +1,49 @@
+{
+    "name": "smronju/nativephp-contacts-picker",
+    "description": "Presents the system contact picker for NativePHP Mobile and returns the chosen contact's name — no contacts permission required.",
+    "version": "1.0.0",
+    "type": "nativephp-plugin",
+    "license": "MIT",
+    "homepage": "https://github.com/smronju/nativephp-contacts-picker",
+    "keywords": ["nativephp", "mobile", "laravel", "contacts", "contact-picker"],
+    "authors": [
+        {
+            "name": "Mohammad Shoriful Islam Ronju",
+            "email": "smronju@gmail.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/smronju/nativephp-contacts-picker/issues",
+        "source": "https://github.com/smronju/nativephp-contacts-picker"
+    },
+    "require": {
+        "php": "^8.2",
+        "nativephp/mobile": "^3.0|^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Smronju\\NativephpContactsPicker\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Smronju\\NativephpContactsPicker\\ContactsPickerServiceProvider"
+            ]
+        },
+        "nativephp": {
+            "manifest": "nativephp.json"
+        }
+    },
+    "require-dev": {
+        "pestphp/pest": "^3.0"
+    },
+    "scripts": {
+        "test": "pest"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    }
+}

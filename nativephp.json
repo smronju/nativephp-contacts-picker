@@ -1,0 +1,64 @@
+{
+    "name": "smronju/nativephp-contacts-picker",
+    "version": "1.0.0",
+    "description": "Presents the system contact picker (iOS CNContactPickerViewController, Android ACTION_PICK) and returns the chosen contact's name — no contacts permission required.",
+    "namespace": "ContactsPicker",
+    "keywords": ["nativephp", "mobile", "contacts", "contact-picker"],
+    "category": "utilities",
+    "license": "MIT",
+    "pricing": {
+        "type": "free"
+    },
+    "author": {
+        "name": "Mohammad Shoriful Islam Ronju",
+        "email": "smronju@gmail.com",
+        "url": "https://github.com/smronju"
+    },
+    "homepage": "https://github.com/smronju/nativephp-contacts-picker",
+    "repository": "https://github.com/smronju/nativephp-contacts-picker",
+    "funding": [],
+    "platforms": [
+        "android",
+        "ios"
+    ],
+    "icon": "resources/icon.png",
+    "screenshots": [],
+    "bridge_functions": [
+        {
+            "name": "ContactsPicker.Pick",
+            "android": "com.iou.plugins.contacts_picker.ContactsPickerFunctions.Pick",
+            "ios": "ContactsPickerFunctions.Pick",
+            "description": "Present the system contact picker; the chosen contact's name arrives via the ContactPicked event"
+        }
+    ],
+    "android": {
+        "min_version": 21,
+        "permissions": [],
+        "repositories": [],
+        "dependencies": {
+            "implementation": []
+        },
+        "activities": [],
+        "services": [],
+        "receivers": [],
+        "providers": []
+    },
+    "ios": {
+        "min_version": "15.0",
+        "permissions": [],
+        "repositories": [],
+        "dependencies": {
+            "swift_packages": [],
+            "pods": []
+        }
+    },
+    "assets": {
+        "android": [],
+        "ios": []
+    },
+    "secrets": [],
+    "events": [
+        "Smronju\\NativephpContactsPicker\\Events\\ContactPicked"
+    ],
+    "service_provider": "Smronju\\NativephpContactsPicker\\ContactsPickerServiceProvider"
+}
