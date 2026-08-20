@@ -68,15 +68,20 @@ final class ContactPickerDelegate: NSObject, CNContactPickerDelegate {
     }
 
     func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) {
-        dispatch(name: CNContactFormatter.string(from: contact, style: .fullName))
+        // The system picker hands back a full CNContact for whichever one the
+        // user chose — no extra fetch or CNContactStore access needed to read
+        // its phone numbers, same one-off grant that avoids needing
+        // NSContactsUsageDescription at all. The first number on file, since
+        // the picker itself doesn't ask which to use.
+        dispatch(name: CNContactFormatter.string(from: contact, style: .fullName), phone: contact.phoneNumbers.first?.value.stringValue)
     }
 
     func contactPickerDidCancel(_ picker: CNContactPickerViewController) {
-        dispatch(name: nil)
+        dispatch(name: nil, phone: nil)
     }
 
-    private func dispatch(name: String?) {
-        // Omit the key entirely rather than sending an explicit null: the
+    private func dispatch(name: String?, phone: String?) {
+        // Omit a key entirely rather than sending an explicit null: the
         // PHP-side #[On] dispatcher casts any *present* payload value to the
         // listener parameter's declared type, and `(string) null` in PHP is
         // `''`, not `null` — an absent key is what makes the nullable
@@ -84,6 +89,9 @@ final class ContactPickerDelegate: NSObject, CNContactPickerDelegate {
         var payload: [String: Any] = [:]
         if let name = name {
             payload["name"] = name
+        }
+        if let phone = phone {
+            payload["phone"] = phone
         }
 
         DispatchQueue.main.async {

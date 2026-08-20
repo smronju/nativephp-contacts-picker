@@ -2,7 +2,7 @@
 
 Presents the system contact picker (iOS: `CNContactPickerViewController`, Android: the
 system contacts picker via `ACTION_PICK`) for [NativePHP Mobile](https://nativephp.com)
-and returns the chosen contact's display name.
+and returns the chosen contact's display name and phone number.
 
 Both platforms' system pickers mediate access without your app ever holding contacts
 permission, so this plugin declares none — no permission prompt appears.
@@ -41,20 +41,27 @@ use Native\Mobile\Attributes\On;
 use Smronju\NativephpContactsPicker\Events\ContactPicked;
 
 #[On(ContactPicked::class)]
-public function handleContactPicked(?string $name = null): void
+public function handleContactPicked(?string $name = null, ?string $phone = null): void
 {
     if ($name !== null) {
         $this->person = $name;
     }
+
+    if ($phone !== null) {
+        $this->phone = $phone;
+    }
 }
 ```
 
-`$name` is `null` when the user cancels rather than picks someone.
+`$name` and `$phone` are both `null` when the user cancels rather than picks someone.
+`$phone` is also `null` on a real pick when the chosen contact has no phone number
+saved at all; when it does, it's the first number on file — the picker itself doesn't
+ask which to use.
 
-The `= null` default on the listener parameter matters, even though the type is
+Each `= null` default on the listener parameters matters, even though the types are
 already nullable: NativePHP's native-event dispatcher only supplies an argument for
-payload keys actually present, and this plugin omits `name` entirely on cancel rather
-than sending an explicit null (sending an explicit null would arrive as `''`, not
+payload keys actually present, and this plugin omits a key entirely rather than
+sending an explicit null (sending an explicit null would arrive as `''`, not
 `null` — the dispatcher casts any *present* value to the parameter's declared type,
 and PHP's `(string) null` is `''`). Without its own default, a listener parameter for
 an omitted key gets no argument at all and throws `ArgumentCountError`.

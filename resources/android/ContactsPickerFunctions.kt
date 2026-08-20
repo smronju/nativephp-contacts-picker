@@ -52,23 +52,60 @@ class ContactsPickerCoordinator : Fragment() {
 
     private val picker =
         registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
-            dispatch(uri?.let { displayNameFor(it) })
+            val (name, phone) = uri?.let { contactDetailsFor(it) } ?: (null to null)
+            dispatch(name, phone)
         }
 
     fun pick() {
         picker.launch(null)
     }
 
-    private fun displayNameFor(uri: Uri): String? {
-        val projection = arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
+    /**
+     * The picked URI only ever identifies a contact, not a specific phone
+     * number, so the number (when there is one) takes a second query against
+     * `CommonDataKinds.Phone` keyed by the contact's own `_ID` — the first
+     * number on file, since the picker itself doesn't ask which to use.
+     */
+    private fun contactDetailsFor(uri: Uri): Pair<String?, String?> {
+        val contactProjection = arrayOf(
+            ContactsContract.Contacts._ID,
+            ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
+            ContactsContract.Contacts.HAS_PHONE_NUMBER,
+        )
 
-        return requireContext().contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+        val contact = requireContext().contentResolver.query(uri, contactProjection, null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) {
+                return null to null
+            }
+
+            Triple(
+                cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.Contacts._ID)),
+                cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)),
+                cursor.getInt(cursor.getColumnIndexOrThrow(ContactsContract.Contacts.HAS_PHONE_NUMBER)) > 0,
+            )
+        } ?: return null to null
+
+        val (contactId, name, hasPhone) = contact
+
+        if (!hasPhone) {
+            return name to null
+        }
+
+        val phone = requireContext().contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+            "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
+            arrayOf(contactId),
+            null
+        )?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
+
+        return name to phone
     }
 
-    private fun dispatch(name: String?) {
-        // Omit the key entirely rather than sending an explicit JSON null: the
+    private fun dispatch(name: String?, phone: String?) {
+        // Omit a key entirely rather than sending an explicit JSON null: the
         // PHP-side #[On] dispatcher casts any *present* payload value to the
         // listener parameter's declared type, and `(string) null` in PHP is
         // `''`, not `null` — an absent key is what makes the nullable
@@ -76,6 +113,9 @@ class ContactsPickerCoordinator : Fragment() {
         val payload = JSONObject().apply {
             if (name != null) {
                 put("name", name)
+            }
+            if (phone != null) {
+                put("phone", phone)
             }
         }
 

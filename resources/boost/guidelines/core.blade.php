@@ -1,8 +1,9 @@
 ## smronju/nativephp-contacts-picker
 
 Presents the system contact picker (iOS `CNContactPickerViewController`, Android the
-system contacts picker via `ACTION_PICK`) and returns the chosen contact's name. No
-contacts permission is required on either platform — both pickers are system-mediated.
+system contacts picker via `ACTION_PICK`) and returns the chosen contact's name and
+phone number. No contacts permission is required on either platform — both pickers
+are system-mediated.
 
 ### Installation
 
@@ -33,8 +34,11 @@ asynchronously via the `ContactPicked` event once the user finishes.
 
 ### Events
 
-- `ContactPicked`: Listen with `#[On(ContactPicked::class)]`. Carries one property,
-  `?string $name` — `null` when the user cancels rather than picks someone.
+- `ContactPicked`: Listen with `#[On(ContactPicked::class)]`. Carries two properties,
+  `?string $name` and `?string $phone` — both `null` when the user cancels rather
+  than picks someone. `$phone` is also `null` on a real pick when the chosen contact
+  has no phone number saved at all; when it does, it's the first number on file (the
+  picker itself doesn't ask which to use).
 
 @verbatim
 <code-snippet name="Listening for the picked contact" lang="php">
@@ -42,17 +46,21 @@ use Native\Mobile\Attributes\On;
 use Smronju\NativephpContactsPicker\Events\ContactPicked;
 
 #[On(ContactPicked::class)]
-public function handleContactPicked(?string $name = null): void
+public function handleContactPicked(?string $name = null, ?string $phone = null): void
 {
     if ($name !== null) {
         $this->person = $name;
+    }
+
+    if ($phone !== null) {
+        $this->phone = $phone;
     }
 }
 </code-snippet>
 @endverbatim
 
-The listener parameter's own `= null` default matters, even though the type is
+Each listener parameter's own `= null` default matters, even though the type is
 already nullable: the native event dispatcher only supplies an argument for payload
-keys actually present, and this plugin omits `name` entirely on cancel (an explicit
-null would arrive as `''`, not `null` — the dispatcher casts any *present* value to
-the parameter's declared type).
+keys actually present, and this plugin omits a key entirely rather than sending it
+as an explicit null (an explicit null would arrive as `''`, not `null` — the
+dispatcher casts any *present* value to the parameter's declared type).
