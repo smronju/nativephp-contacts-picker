@@ -1,7 +1,7 @@
 {
     "name": "smronju/nativephp-contacts-picker",
     "description": "Presents the system contact picker for NativePHP Mobile and returns the chosen contact's name and phone number — no contacts permission required.",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "type": "nativephp-plugin",
     "license": "MIT",
     "homepage": "https://github.com/smronju/nativephp-contacts-picker",

@@ -54,9 +54,10 @@ public function handleContactPicked(?string $name = null, ?string $phone = null)
 ```
 
 `$name` and `$phone` are both `null` when the user cancels rather than picks someone.
-`$phone` is also `null` on a real pick when the chosen contact has no phone number
-saved at all; when it does, it's the first number on file — the picker itself doesn't
-ask which to use.
+
+On Android the picker lists phone numbers, so only contacts that have one appear, and
+the user chooses which number to use. On iOS it lists every contact: `$phone` is the
+first number on file, or `null` when the contact has none.
 
 Each `= null` default on the listener parameters matters, even though the types are
 already nullable: NativePHP's native-event dispatcher only supplies an argument for

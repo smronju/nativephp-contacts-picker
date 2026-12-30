@@ -1,8 +1,12 @@
 package com.iou.plugins.contacts_picker
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
-import android.provider.ContactsContract
-import androidx.activity.result.contract.ActivityResultContracts
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.util.Log
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import com.nativephp.mobile.bridge.BridgeFunction
@@ -17,12 +21,13 @@ object ContactsPickerFunctions {
     /**
      * Present the system contact picker.
      *
-     * The `ACTION_PICK` contact intent grants a one-off read permission scoped to the
+     * The `ACTION_PICK` intent grants a one-off read permission scoped to the exact
      * URI it returns, so — unlike querying the address book directly — this needs no
-     * READ_CONTACTS permission at all, and this plugin declares none.
+     * READ_CONTACTS permission at all, and this plugin declares none. See [PickPhone]
+     * for why it picks a phone number rather than a contact.
      *
-     * Returns immediately once the picker is launched; the chosen contact's name (or
-     * null on cancel) arrives later via the ContactPicked event.
+     * Returns immediately once the picker is launched; the chosen contact's name and
+     * number (neither on cancel) arrive later via the ContactPicked event.
      */
     class Pick(private val activity: FragmentActivity) : BridgeFunction {
         override fun execute(parameters: Map<String, Any>): Map<String, Any> {
@@ -51,7 +56,7 @@ object ContactsPickerFunctions {
 class ContactsPickerCoordinator : Fragment() {
 
     private val picker =
-        registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
+        registerForActivityResult(PickPhone()) { uri ->
             val (name, phone) = uri?.let { contactDetailsFor(it) } ?: (null to null)
             dispatch(name, phone)
         }
@@ -61,48 +66,27 @@ class ContactsPickerCoordinator : Fragment() {
     }
 
     /**
-     * The picked URI only ever identifies a contact, not a specific phone
-     * number, so the number (when there is one) takes a second query against
-     * `CommonDataKinds.Phone` keyed by the contact's own `_ID` — the first
-     * number on file, since the picker itself doesn't ask which to use.
+     * Reads only the picked row itself. Anything else, even the same contact's other
+     * rows, is outside the grant and throws without READ_CONTACTS.
+     *
+     * A refusal is logged and treated as a cancel: this runs inside the activity's
+     * result delivery, where an uncaught exception takes the whole app down.
      */
-    private fun contactDetailsFor(uri: Uri): Pair<String?, String?> {
-        val contactProjection = arrayOf(
-            ContactsContract.Contacts._ID,
-            ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
-            ContactsContract.Contacts.HAS_PHONE_NUMBER,
-        )
-
-        val contact = requireContext().contentResolver.query(uri, contactProjection, null, null, null)?.use { cursor ->
-            if (!cursor.moveToFirst()) {
-                return null to null
-            }
-
-            Triple(
-                cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.Contacts._ID)),
-                cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)),
-                cursor.getInt(cursor.getColumnIndexOrThrow(ContactsContract.Contacts.HAS_PHONE_NUMBER)) > 0,
-            )
-        } ?: return null to null
-
-        val (contactId, name, hasPhone) = contact
-
-        if (!hasPhone) {
-            return name to null
+    private fun contactDetailsFor(uri: Uri): Pair<String?, String?> =
+        try {
+            requireContext().contentResolver.query(
+                uri,
+                arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) to cursor.getString(1) else null
+            } ?: (null to null)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "The contacts provider refused the picked row", e)
+            null to null
         }
-
-        val phone = requireContext().contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
-            "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
-            arrayOf(contactId),
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        }
-
-        return name to phone
-    }
 
     private fun dispatch(name: String?, phone: String?) {
         // Omit a key entirely rather than sending an explicit JSON null: the
@@ -137,4 +121,20 @@ class ContactsPickerCoordinator : Fragment() {
                         .commitNowAllowingStateLoss()
                 }
     }
+}
+
+/**
+ * Picks one phone number and returns its row, which carries the contact's name too.
+ *
+ * Picking a contact (`ActivityResultContracts.PickContact`) returns a row without the
+ * number, and looking the number up afterwards needs READ_CONTACTS: that query threw a
+ * SecurityException and crashed the app. The system picker lists only contacts that
+ * have a number, and asks which one to use when there are several.
+ */
+private class PickPhone : ActivityResultContract<Void?, Uri?>() {
+    override fun createIntent(context: Context, input: Void?): Intent =
+        Intent(Intent.ACTION_PICK).setType(Phone.CONTENT_TYPE)
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
+        intent?.data.takeIf { resultCode == Activity.RESULT_OK }
 }

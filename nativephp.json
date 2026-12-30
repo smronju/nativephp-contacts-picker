@@ -1,6 +1,6 @@
 {
     "name": "smronju/nativephp-contacts-picker",
-    "version": "1.0.0",
+    "version": "1.1.1",
     "description": "Presents the system contact picker (iOS CNContactPickerViewController, Android ACTION_PICK) and returns the chosen contact's name — no contacts permission required.",
     "namespace": "ContactsPicker",
     "keywords": ["nativephp", "mobile", "contacts", "contact-picker"],
